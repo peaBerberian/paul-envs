@@ -1,5 +1,11 @@
 # Changelog
 
+## Unreleased
+
+### Bug fixes
+
+- Persist Claude Code's `~/.claude.json` by setting `CLAUDE_CONFIG_DIR` to `$XDG_STATE_HOME/claude`.
+
 ## v0.9.0 (2026-11-17)
 
 ### Features

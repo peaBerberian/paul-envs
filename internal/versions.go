@@ -27,10 +27,11 @@ var Version = utils.Version{
 //   - 2.0.0: Replace per-project compose/env files with build.conf/run.conf
 //   - 2.1.0: Move dotfiles sync, git identity, and managed shell overrides to container start
 //   - 2.1.1: Install Codex through its standalone installer so its complete package is available
+//   - 2.1.2: Set `CLAUDE_CONFIG_DIR` so `~/.claude.json` persists
 var DockerfileVersion = utils.Version{
 	Major: 2,
 	Minor: 1,
-	Patch: 1,
+	Patch: 2,
 }
 
 // Format of generated build.conf files.
