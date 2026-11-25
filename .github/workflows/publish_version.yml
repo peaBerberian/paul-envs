@@ -50,15 +50,26 @@ jobs:
             exit 1
           fi
 
-      - name: Extract Unreleased changelog
+      - name: Extract changelog for this version
         id: changelog
         run: |
-          awk '
-            $1 == "##" && $2 == "Unreleased" {found=1; next}
+          # Dev releases have no section of their own: use "Unreleased"
+          if [ "${{ steps.prerelease.outputs.is_pre }}" = "true" ]; then
+            section="Unreleased"
+          else
+            section="$GITHUB_REF_NAME"
+          fi
+
+          awk -v section="$section" '
+            $1 == "##" && $2 == section {found=1; next}
             found && /^## / {exit}
             found
           ' CHANGELOG.md > CHANGELOG_LATEST.md
-      
+
+          if ! grep -q '[^[:space:]]' CHANGELOG_LATEST.md; then
+            echo "::error::No \"## $section\" section with content found in CHANGELOG.md."
+            exit 1
+          fi
 
       - name: Create GitHub Release
         id: create_release
