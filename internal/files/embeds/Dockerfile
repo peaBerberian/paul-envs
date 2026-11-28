@@ -1,4 +1,4 @@
-# Dockerfile - Version: 2.1.2
+# Dockerfile - Version: 2.2.0
 # ===========================
 #
 # This "Dockerfile" sets a basic Ubuntu LTS environment with a shell, the wanted
@@ -10,8 +10,9 @@
 # neovim plugins, tools database etc.) to a `$HOME/.container-local` directory.
 # It does both to simplify the possibility of persisting those two, but it
 # doesn't persist them by itself (this is configured in each project's
-# runtime configuration). Dotfiles and shell integration are also managed at
-# container start from the runtime configuration.
+# runtime configuration). Tools installed here stay outside of those two
+# directories, so a rebuild updates them. Dotfiles and shell integration are
+# also managed at container start from the runtime configuration.
 
 FROM ubuntu:24.04 AS ubuntu-base
 
@@ -88,11 +89,10 @@ ARG INSTALL_GO=none
 ARG ENABLE_WASM=false
 ARG ENABLE_SUDO=false
 
-# Set all the right envs to the persisted storages just to be sure
-ENV _ZO_DATA_DIR=/home/${USERNAME}/.container-local/zoxide \
-    STARSHIP_CACHE=/home/${USERNAME}/.container-local/starship \
-    ATUIN_DB_PATH=/home/${USERNAME}/.container-local/atuin/history.db \
-    COREPACK_HOME=/home/${USERNAME}/.container-cache/corepack
+# Tool-specific envs are exported by the RUN installing the tool, then by the
+# entrypoint's shell overrides at run-time.
+# TODO: zoxide is not installed by this Dockerfile, decide where its env belongs.
+ENV _ZO_DATA_DIR=/home/${USERNAME}/.container-local/zoxide
 
 USER root
 
@@ -158,6 +158,7 @@ RUN if [ "$INSTALL_ZELLIJ" = "true" ]; then \
 
 # Install Starship (optional)
 RUN if [ "$INSTALL_STARSHIP" = "true" ]; then \
+    export STARSHIP_CACHE=/home/${USERNAME}/.container-local/starship && \
     curl -sS https://starship.rs/install.sh | sh -s -- -y; \
   fi
 
@@ -232,7 +233,7 @@ RUN if [ "$INSTALL_OPEN_CODE" = "true" ]; then \
 RUN if [ "$INSTALL_CLAUDE_CODE" = "true" ]; then \
     mkdir -p $XDG_STATE_HOME/claude && \
     ln -sfn $XDG_STATE_HOME/claude ~/.claude && \
-    curl -fsSL https://claude.ai/install.sh | bash; \
+    curl -fsSL https://claude.ai/install.sh | XDG_DATA_HOME=/home/${USERNAME}/.local/share bash; \
   fi
 
 # Install OpenAI Codex (optional)
@@ -244,11 +245,14 @@ RUN if [ "$INSTALL_CODEX" = "true" ]; then \
   fi
 
 RUN if [ "$INSTALL_ATUIN" = "true" ]; then \
+    export ATUIN_DB_PATH=/home/${USERNAME}/.container-local/atuin/history.db && \
     curl --proto '=https' --tlsv1.2 -LsSf https://setup.atuin.sh | sh -s -- --non-interactive; \
   fi
 
 # Install `mise` + languages (optional)
+# Its installs stay in the image so a rebuild updates them.
 RUN if [ "$INSTALL_MISE" = "true" ]; then \
+    export MISE_DATA_DIR=/home/${USERNAME}/.local/share/mise && \
     curl -fsSL https://mise.run | sh && \
     export PATH="/home/${USERNAME}/.local/bin:$PATH"; \
     if [ -n "$INSTALL_NODE" ] && [ "$INSTALL_NODE" != "none" ]; then \
@@ -266,6 +270,12 @@ RUN if [ "$INSTALL_MISE" = "true" ]; then \
   fi
 
 USER root
+
+# Claude Code is updated by rebuilding the image, not by itself
+RUN if [ "$INSTALL_CLAUDE_CODE" = "true" ]; then \
+    mkdir -p /etc/claude-code && \
+    printf '{\n  "env": { "DISABLE_AUTOUPDATER": "1" }\n}\n' > /etc/claude-code/managed-settings.json; \
+  fi
 
 # If `mise` is not installed, install languages through Ubuntu's repositories
 RUN if [ "$INSTALL_MISE" != "true" ]; then \
@@ -312,7 +322,9 @@ RUN if [ "$INSTALL_MISE" != "true" ]; then \
 USER ${USERNAME}
 
 # Set-up language envs
-RUN if [ -n "$INSTALL_NODE" ] && [ "$INSTALL_NODE" != "none" ]; then \
+RUN export MISE_DATA_DIR=/home/${USERNAME}/.local/share/mise \
+      COREPACK_HOME=/home/${USERNAME}/.container-cache/corepack; \
+    if [ -n "$INSTALL_NODE" ] && [ "$INSTALL_NODE" != "none" ]; then \
       export PATH="/home/${USERNAME}/.local/bin:$PATH"; \
       if [ "$INSTALL_MISE" = "true" ]; then \
         NODE_BIN_DIR="$(dirname "$(mise which node)")" && \
@@ -400,11 +412,9 @@ RUN if [ -n "$SUPPLEMENTARY_PACKAGES" ]; then \
 
 # Copy initial cache to another known place so it's not replaced by our volume
 RUN cp -a /home/${USERNAME}/.container-cache/. /home/${USERNAME}/.initial-cache/
-RUN cp -a /home/${USERNAME}/.container-local/. /home/${USERNAME}/.initial-local/
 
 # ENV needed by the entrypoint
 ENV INITIAL_CACHE_DIR=/home/${USERNAME}/.initial-cache
-ENV INITIAL_LOCAL_DIR=/home/${USERNAME}/.initial-local
 ENV CONTAINER_USERNAME=${USERNAME}
 ENV USER_SHELL=${SHELL}
 ENV CONTAINER_CACHE_DIR=/home/${USERNAME}/.container-cache/

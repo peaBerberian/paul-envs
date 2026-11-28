@@ -10,11 +10,9 @@ CONTAINER_USERNAME="${CONTAINER_USERNAME:-dev}"
 USER_SHELL="${USER_SHELL:-/usr/bin/bash}"
 HOME_DIR="/home/${CONTAINER_USERNAME}"
 INITIAL_CACHE_DIR="${INITIAL_CACHE_DIR:-${HOME_DIR}/.initial-cache}"
-INITIAL_LOCAL_DIR="${INITIAL_LOCAL_DIR:-${HOME_DIR}/.initial-local}"
 CONTAINER_CACHE_DIR="${CONTAINER_CACHE_DIR:-${HOME_DIR}/.container-cache}"
 CONTAINER_LOCAL_DIR="${CONTAINER_LOCAL_DIR:-${HOME_DIR}/.container-local}"
 CACHE_MARKER="${CONTAINER_CACHE_DIR}/.initialized"
-LOCAL_MARKER="${CONTAINER_LOCAL_DIR}/.initialized"
 DOTFILES_MOUNT_DIR="${DOTFILES_MOUNT_DIR:-/paul-env/dotfiles}"
 
 ensure_managed_block() {
@@ -72,6 +70,7 @@ if [ -f "\$HOME/.cargo/env" ]; then
     . "\$HOME/.cargo/env"
 fi
 if command -v mise >/dev/null 2>&1; then
+    export MISE_DATA_DIR="${HOME_DIR}/.local/share/mise"
     eval "\$(mise activate bash)"
 fi
 if command -v starship >/dev/null 2>&1; then
@@ -104,6 +103,7 @@ if [ -f "\$HOME/.cargo/env" ]; then
     . "\$HOME/.cargo/env"
 fi
 if command -v mise >/dev/null 2>&1; then
+    export MISE_DATA_DIR="${HOME_DIR}/.local/share/mise"
     eval "\$(mise activate zsh)"
 fi
 if command -v starship >/dev/null 2>&1; then
@@ -135,6 +135,7 @@ if test -f \$HOME/.cargo/env
     set -gx PATH \$HOME/.cargo/bin \$PATH
 end
 if type -q mise
+    set -gx MISE_DATA_DIR ${HOME_DIR}/.local/share/mise
     mise activate fish | source
 end
 if type -q starship
@@ -169,7 +170,6 @@ sync_dotfiles() {
             --exclude=.container-cache \
             --exclude=.container-local \
             --exclude=.initial-cache \
-            --exclude=.initial-local \
             --exclude=.container-overrides.bash \
             --exclude=.container-overrides.zsh \
             --exclude=.container-overrides.fish \
@@ -214,13 +214,12 @@ if [ ! -f "$CACHE_MARKER" ]; then
 fi
 chown -R "${CONTAINER_USERNAME}:${CONTAINER_USERNAME}" "$CONTAINER_CACHE_DIR" 2>/dev/null || true
 
-# Initialize local state (per-project, always check)
-if [ ! -f "$LOCAL_MARKER" ]; then
-    echo "Initializing local state..."
-    mkdir -p "$CONTAINER_LOCAL_DIR"
-    cp -a "$INITIAL_LOCAL_DIR/." "$CONTAINER_LOCAL_DIR/" 2>/dev/null || true
-    touch "$LOCAL_MARKER"
-fi
+# Local state starts empty; only symlinks from $HOME into it need a target
+for link in "${HOME_DIR}/.claude" "${HOME_DIR}/.codex"; do
+    if [ -L "$link" ]; then
+        mkdir -p "$(readlink "$link")"
+    fi
+done
 chown -R "${CONTAINER_USERNAME}:${CONTAINER_USERNAME}" "$CONTAINER_LOCAL_DIR" 2>/dev/null || true
 
 sync_dotfiles

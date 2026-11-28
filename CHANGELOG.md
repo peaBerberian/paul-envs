@@ -5,6 +5,12 @@
 ### Bug fixes
 
 - Persist Claude Code's `~/.claude.json` by setting `CLAUDE_CONFIG_DIR` to `$XDG_STATE_HOME/claude`.
+- Rebuilding now updates mise-installed languages and Claude Code in projects that already ran. They were read from the persisted local volume, which was only filled on a project's first run.
+
+### Changes
+
+- The persisted local volume now only holds run-time state. Tools installed with `mise install` inside a container are no longer kept between containers.
+- Claude Code no longer updates itself: rebuild the image to update it.
 
 ## v0.9.0 (2026-11-17)
 

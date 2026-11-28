@@ -305,7 +305,7 @@ dotfiles/
 ```
 
 paul-envs keeps a small set of runtime-owned paths out of that sync, including
-`.container-cache/`, `.container-local/`, `.initial-cache/`, `.initial-local/`,
+`.container-cache/`, `.container-local/`, `.initial-cache/`,
 and the generated `.container-overrides.*` files used for shell integration.
 
 ## What gets preserved vs. ephemeral
@@ -316,8 +316,7 @@ will be removed when the container is exited).
 
 - **Preserved**: the mounted project directory (`~/projects/<NAME>`), the
   "cache" directory (mounted as `~/.container-cache`) and the "local" directory
-  (mounted as `~/.container-local`) - see the "persisted volumes" chapter for
-  those last two.
+  (mounted as `~/.container-local`)
 
 - **Ephemeral**: All other changes (further installed global packages, global
   system configurations etc.)
