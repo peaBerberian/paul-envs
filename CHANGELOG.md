@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+### Bug fixes
+
+- Fix tools initialized by user dotfiles (e.g. atuin's history) using paths outside of the persisted volumes. paul-envs now sets its environment at the start of shell configs instead of the end.
+- Stop paul-envs from initializing again tools user dotfiles already initialized, which undid their init options (e.g. `atuin init --disable-up-arrow`).
+
 ## v0.10.0 (2026-11-28)
 
 ### Bug fixes

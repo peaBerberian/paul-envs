@@ -13,14 +13,16 @@ func TestEmbeddedEntrypointContainsRuntimeManagement(t *testing.T) {
 	script := string(content)
 
 	checks := []string{
-		"write_shell_overrides()",
+		"write_shell_files()",
 		"sync_dotfiles()",
 		"apply_git_config()",
 		"--exclude=.container-cache",
-		"--exclude=.container-overrides.bash",
-		"paul-envs managed bash overrides",
-		"paul-envs managed zsh overrides",
-		"paul-envs managed fish overrides",
+		`--exclude=".container-env.*"`,
+		`--exclude=".container-init.*"`,
+		"paul-envs managed $1 env",
+		"paul-envs managed $1 init",
+		"paul-envs managed fish env",
+		"paul-envs managed fish init",
 		"git config --global user.name",
 		"git config --global user.email",
 		`export COREPACK_HOME="${HOME_DIR}/.container-cache/corepack"`,

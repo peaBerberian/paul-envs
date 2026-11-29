@@ -15,43 +15,70 @@ CONTAINER_LOCAL_DIR="${CONTAINER_LOCAL_DIR:-${HOME_DIR}/.container-local}"
 CACHE_MARKER="${CONTAINER_CACHE_DIR}/.initialized"
 DOTFILES_MOUNT_DIR="${DOTFILES_MOUNT_DIR:-/paul-env/dotfiles}"
 
-ensure_managed_block() {
-    target_file="$1"
-    shell_kind="$2"
-
-    mkdir -p "$(dirname "$target_file")"
-    touch "$target_file"
-
-    if grep -qF "paul-envs managed ${shell_kind} overrides" "$target_file"; then
-        return
-    fi
-
-    case "$shell_kind" in
-        bash)
-            cat >> "$target_file" <<'EOF'
-# paul-envs managed bash overrides
-[ -f ~/.container-overrides.bash ] && source ~/.container-overrides.bash
-EOF
-            ;;
-        zsh)
-            cat >> "$target_file" <<'EOF'
-# paul-envs managed zsh overrides
-[ -f ~/.container-overrides.zsh ] && source ~/.container-overrides.zsh
+env_block() {
+    case "$1" in
+        bash|zsh)
+            cat <<EOF
+# paul-envs managed $1 env
+[ -f ~/.container-env.$1 ] && source ~/.container-env.$1
 EOF
             ;;
         fish)
-            cat >> "$target_file" <<'EOF'
-# paul-envs managed fish overrides
-if test -f ~/.container-overrides.fish
-    source ~/.container-overrides.fish
+            cat <<'EOF'
+# paul-envs managed fish env
+if test -f ~/.container-env.fish
+    source ~/.container-env.fish
 end
 EOF
             ;;
     esac
 }
 
-write_shell_overrides() {
-    cat > "${HOME_DIR}/.container-overrides.bash" <<EOF
+init_block() {
+    case "$1" in
+        bash|zsh)
+            cat <<EOF
+# paul-envs managed $1 init
+[ -f ~/.container-init.$1 ] && source ~/.container-init.$1
+EOF
+            ;;
+        fish)
+            cat <<'EOF'
+# paul-envs managed fish init
+if test -f ~/.container-init.fish
+    source ~/.container-init.fish
+end
+EOF
+            ;;
+    esac
+}
+
+# The env block goes first, so the user's config (e.g. dotfiles initializing a
+# tool) already sees paul-envs paths and may change them. The init block goes
+# last, as tools ask for their init to be at the end of the shell config.
+ensure_managed_blocks() {
+    target_file="$1"
+    shell_kind="$2"
+
+    mkdir -p "$(dirname "$target_file")"
+    touch "$target_file"
+
+    if ! grep -qF "paul-envs managed ${shell_kind} env" "$target_file"; then
+        tmp_file="$(mktemp)"
+        { env_block "$shell_kind"; cat "$target_file"; } > "$tmp_file"
+        # Written back through `cat` to keep symlinks, owner and mode
+        cat "$tmp_file" > "$target_file"
+        rm -f "$tmp_file"
+    fi
+
+    if ! grep -qF "paul-envs managed ${shell_kind} init" "$target_file"; then
+        # Starts on its own line, even if the user's config has no final newline
+        { echo; init_block "$shell_kind"; } >> "$target_file"
+    fi
+}
+
+write_shell_files() {
+    cat > "${HOME_DIR}/.container-env.bash" <<EOF
 export XDG_CACHE_HOME="${HOME_DIR}/.container-cache/cache"
 export XDG_STATE_HOME="${HOME_DIR}/.container-local/state"
 export XDG_DATA_HOME="${HOME_DIR}/.container-local/data"
@@ -71,20 +98,28 @@ if [ -f "\$HOME/.cargo/env" ]; then
 fi
 if command -v mise >/dev/null 2>&1; then
     export MISE_DATA_DIR="${HOME_DIR}/.local/share/mise"
-    eval "\$(mise activate bash)"
-fi
-if command -v starship >/dev/null 2>&1; then
-    eval "\$(starship init bash)"
-fi
-if command -v oh-my-posh >/dev/null 2>&1; then
-    eval "\$(oh-my-posh init bash)"
-fi
-if command -v atuin >/dev/null 2>&1; then
-    eval "\$(atuin init bash)"
 fi
 EOF
 
-    cat > "${HOME_DIR}/.container-overrides.zsh" <<EOF
+    # Each tool is only initialized if the user's config did not already do it,
+    # so the user's init options win. Checked through a function each tool's
+    # init defines.
+    cat > "${HOME_DIR}/.container-init.bash" <<'EOF'
+if command -v mise >/dev/null 2>&1 && ! declare -F mise >/dev/null; then
+    eval "$(mise activate bash)"
+fi
+if command -v starship >/dev/null 2>&1 && ! declare -F starship_precmd >/dev/null; then
+    eval "$(starship init bash)"
+fi
+if command -v oh-my-posh >/dev/null 2>&1 && ! declare -F set_poshcontext >/dev/null; then
+    eval "$(oh-my-posh init bash)"
+fi
+if command -v atuin >/dev/null 2>&1 && ! declare -F __atuin_preexec >/dev/null; then
+    eval "$(atuin init bash)"
+fi
+EOF
+
+    cat > "${HOME_DIR}/.container-env.zsh" <<EOF
 export XDG_CACHE_HOME="${HOME_DIR}/.container-cache/cache"
 export XDG_STATE_HOME="${HOME_DIR}/.container-local/state"
 export XDG_DATA_HOME="${HOME_DIR}/.container-local/data"
@@ -104,20 +139,25 @@ if [ -f "\$HOME/.cargo/env" ]; then
 fi
 if command -v mise >/dev/null 2>&1; then
     export MISE_DATA_DIR="${HOME_DIR}/.local/share/mise"
-    eval "\$(mise activate zsh)"
-fi
-if command -v starship >/dev/null 2>&1; then
-    eval "\$(starship init zsh)"
-fi
-if command -v oh-my-posh >/dev/null 2>&1; then
-    eval "\$(oh-my-posh init zsh)"
-fi
-if command -v atuin >/dev/null 2>&1; then
-    eval "\$(atuin init zsh)"
 fi
 EOF
 
-    cat > "${HOME_DIR}/.container-overrides.fish" <<EOF
+    cat > "${HOME_DIR}/.container-init.zsh" <<'EOF'
+if command -v mise >/dev/null 2>&1 && (( ! $+functions[mise] )); then
+    eval "$(mise activate zsh)"
+fi
+if command -v starship >/dev/null 2>&1 && (( ! $+functions[prompt_starship_precmd] )); then
+    eval "$(starship init zsh)"
+fi
+if command -v oh-my-posh >/dev/null 2>&1 && (( ! $+functions[set_poshcontext] )); then
+    eval "$(oh-my-posh init zsh)"
+fi
+if command -v atuin >/dev/null 2>&1 && (( ! $+functions[_atuin_preexec] )); then
+    eval "$(atuin init zsh)"
+fi
+EOF
+
+    cat > "${HOME_DIR}/.container-env.fish" <<EOF
 set -gx XDG_CACHE_HOME ${HOME_DIR}/.container-cache/cache
 set -gx XDG_STATE_HOME ${HOME_DIR}/.container-local/state
 set -gx XDG_DATA_HOME ${HOME_DIR}/.container-local/data
@@ -136,23 +176,31 @@ if test -f \$HOME/.cargo/env
 end
 if type -q mise
     set -gx MISE_DATA_DIR ${HOME_DIR}/.local/share/mise
+end
+EOF
+
+    cat > "${HOME_DIR}/.container-init.fish" <<'EOF'
+if type -q mise; and not functions -q mise
     mise activate fish | source
 end
-if type -q starship
+if type -q starship; and not functions -q enable_transience
     starship init fish | source
 end
-if type -q oh-my-posh
+if type -q oh-my-posh; and not functions -q set_poshcontext
     oh-my-posh init fish | source
 end
-if type -q atuin
+if type -q atuin; and not functions -q _atuin_preexec
     atuin init fish | source
 end
 EOF
 
     chown "${CONTAINER_USERNAME}:${CONTAINER_USERNAME}" \
-        "${HOME_DIR}/.container-overrides.bash" \
-        "${HOME_DIR}/.container-overrides.zsh" \
-        "${HOME_DIR}/.container-overrides.fish"
+        "${HOME_DIR}/.container-env.bash" \
+        "${HOME_DIR}/.container-env.zsh" \
+        "${HOME_DIR}/.container-env.fish" \
+        "${HOME_DIR}/.container-init.bash" \
+        "${HOME_DIR}/.container-init.zsh" \
+        "${HOME_DIR}/.container-init.fish"
 }
 
 sync_dotfiles() {
@@ -170,9 +218,8 @@ sync_dotfiles() {
             --exclude=.container-cache \
             --exclude=.container-local \
             --exclude=.initial-cache \
-            --exclude=.container-overrides.bash \
-            --exclude=.container-overrides.zsh \
-            --exclude=.container-overrides.fish \
+            --exclude=".container-env.*" \
+            --exclude=".container-init.*" \
             --exclude=.paul-env \
             --exclude=.paul-envs \
             -cf - . | tar -C "$HOME" -xf -
@@ -223,12 +270,12 @@ done
 chown -R "${CONTAINER_USERNAME}:${CONTAINER_USERNAME}" "$CONTAINER_LOCAL_DIR" 2>/dev/null || true
 
 sync_dotfiles
-write_shell_overrides
-ensure_managed_block "${HOME_DIR}/.bashrc" "bash"
-ensure_managed_block "${HOME_DIR}/.bash_profile" "bash"
-ensure_managed_block "${HOME_DIR}/.zshrc" "zsh"
-ensure_managed_block "${HOME_DIR}/.zprofile" "zsh"
-ensure_managed_block "${HOME_DIR}/.config/fish/config.fish" "fish"
+write_shell_files
+ensure_managed_blocks "${HOME_DIR}/.bashrc" "bash"
+ensure_managed_blocks "${HOME_DIR}/.bash_profile" "bash"
+ensure_managed_blocks "${HOME_DIR}/.zshrc" "zsh"
+ensure_managed_blocks "${HOME_DIR}/.zprofile" "zsh"
+ensure_managed_blocks "${HOME_DIR}/.config/fish/config.fish" "fish"
 chown "${CONTAINER_USERNAME}:${CONTAINER_USERNAME}" \
     "${HOME_DIR}/.bashrc" \
     "${HOME_DIR}/.bash_profile" \
@@ -252,13 +299,13 @@ if [[ $# -eq 0 ]]; then
 else
     case "$USER_SHELL" in
         *fish)
-            exec su "${CONTAINER_USERNAME}" -s "${USER_SHELL}" -c 'source $HOME/.container-overrides.fish; exec $argv[1] $argv[2..]' -- "$@"
+            exec su "${CONTAINER_USERNAME}" -s "${USER_SHELL}" -c 'source $HOME/.container-env.fish; source $HOME/.container-init.fish; exec $argv[1] $argv[2..]' -- "$@"
             ;;
         *zsh)
-            exec su "${CONTAINER_USERNAME}" -s "${USER_SHELL}" -c 'source $HOME/.container-overrides.zsh; exec "$0" "$@"' -- "$@"
+            exec su "${CONTAINER_USERNAME}" -s "${USER_SHELL}" -c 'source $HOME/.container-env.zsh; source $HOME/.container-init.zsh; exec "$0" "$@"' -- "$@"
             ;;
         *)
-            exec su "${CONTAINER_USERNAME}" -s "${USER_SHELL}" -c 'source $HOME/.container-overrides.bash; exec "$0" "$@"' -- "$@"
+            exec su "${CONTAINER_USERNAME}" -s "${USER_SHELL}" -c 'source $HOME/.container-env.bash; source $HOME/.container-init.bash; exec "$0" "$@"' -- "$@"
             ;;
     esac
 fi

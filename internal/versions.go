@@ -32,10 +32,12 @@ var Version = utils.Version{
 //     Disable Claude Code's auto-updater. Set `CLAUDE_CONFIG_DIR` so
 //     `~/.claude.json` persists. Export tool-specific envs per install step
 //     instead of through `ENV`.
+//   - 2.2.1: Set shell envs at the start of shell configs, so user dotfiles see
+//     them. Only initialize tools user dotfiles did not initialize.
 var DockerfileVersion = utils.Version{
 	Major: 2,
 	Minor: 2,
-	Patch: 0,
+	Patch: 1,
 }
 
 // Format of generated build.conf files.

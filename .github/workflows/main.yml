@@ -983,7 +983,10 @@ jobs:
             --no-prompt \
             --name build-node-${{ matrix.shell }} \
             --shell ${{ matrix.shell }} \
-            --nodejs latest
+            --nodejs latest \
+            --atuin \
+            --starship \
+            --oh-my-posh
 
       - name: Build Node.js project
         shell: bash
@@ -994,6 +997,92 @@ jobs:
         shell: bash
         run: |
           timeout 30s ./paul-envs run build-node-${{ matrix.shell }} bash -c "node --version && npm --version"
+
+      - name: Prepare shell init dotfiles fixture
+        shell: bash
+        run: |
+          PROJECTS_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/paul-envs/projects"
+          DOTFILES_DIR="$PROJECTS_PATH/build-node-${{ matrix.shell }}/dotfiles"
+          mkdir -p "$DOTFILES_DIR/.config/fish"
+
+          # Like a user's own dotfiles: record the env the config starts with
+          # and initialize atuin with an option paul-envs must not undo.
+          cat > "$DOTFILES_DIR/.bashrc" <<'EOF'
+          env > /tmp/rc-start
+          . "$HOME/.atuin/bin/env"
+          eval "$(atuin init bash --disable-up-arrow)"
+          EOF
+          cat > "$DOTFILES_DIR/.zshrc" <<'EOF'
+          env > /tmp/rc-start
+          . "$HOME/.atuin/bin/env"
+          eval "$(atuin init zsh --disable-up-arrow)"
+          EOF
+          cat > "$DOTFILES_DIR/.config/fish/config.fish" <<'EOF'
+          env > /tmp/rc-start
+          if status is-interactive
+              atuin init fish --disable-up-arrow | source
+          end
+          EOF
+
+      - name: Test shell init with dotfiles
+        shell: bash
+        run: |
+          timeout 60s ./paul-envs run build-node-${{ matrix.shell }} bash -c '
+            set -eu
+            shell_name=${{ matrix.shell }}
+            # Shell started from an empty env (like ssh): only its config sets things up
+            fresh() {
+              env -i HOME="$HOME" TERM=xterm-256color \
+                PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+                "$shell_name" -i -c "$1" </dev/null 2>/dev/null
+            }
+
+            fresh true
+            for expected in \
+              "ATUIN_DB_PATH=$HOME/.container-local/atuin/history.db" \
+              "STARSHIP_CACHE=$HOME/.container-local/starship" \
+              "COREPACK_HOME=$HOME/.container-cache/corepack" \
+              "CLAUDE_CONFIG_DIR=$HOME/.container-local/state/claude" \
+              "MISE_DATA_DIR=$HOME/.local/share/mise"; do
+              grep -qxF "$expected" /tmp/rc-start || { echo "Not set when dotfiles start: $expected"; exit 1; }
+            done
+
+            # Every tool is initialized (paul-envs relies on those function
+            # names to skip tools dotfiles already initialized) and the
+            # dotfiles atuin option is kept
+            case "$shell_name" in
+              bash) check="declare -F mise starship_precmd set_poshcontext __atuin_preexec >/dev/null && ! bind -X | grep -qF -- --shell-up-key-binding" ;;
+              zsh) check="(( \$+functions[mise] && \$+functions[prompt_starship_precmd] && \$+functions[set_poshcontext] && \$+functions[_atuin_preexec] )) && ! bindkey | grep -qF atuin-up-search" ;;
+              fish) check="functions -q mise; and functions -q enable_transience; and functions -q set_poshcontext; and functions -q _atuin_preexec; and not bind | grep -qF _atuin_bind_up" ;;
+            esac
+            fresh "$check" || { echo "Tools not initialized as expected, or dotfiles atuin option undone"; exit 1; }
+            echo "✓ Shell init with dotfiles"
+          '
+
+      - name: Test shell init without dotfiles
+        shell: bash
+        run: |
+          PROJECTS_PATH="${XDG_DATA_HOME:-$HOME/.local/share}/paul-envs/projects"
+          PROJECT_DIR="$PROJECTS_PATH/build-node-${{ matrix.shell }}"
+          mkdir -p "$PROJECT_DIR/empty-dotfiles"
+          sed -i "s|^DOTFILES_PATH .*|DOTFILES_PATH empty-dotfiles|" "$PROJECT_DIR/run.conf"
+
+          timeout 60s ./paul-envs run build-node-${{ matrix.shell }} bash -c '
+            set -eu
+            shell_name=${{ matrix.shell }}
+            fresh() {
+              env -i HOME="$HOME" TERM=xterm-256color \
+                PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin \
+                "$shell_name" -i -c "$1" </dev/null 2>/dev/null
+            }
+            case "$shell_name" in
+              bash) check="declare -F mise starship_precmd set_poshcontext __atuin_preexec >/dev/null" ;;
+              zsh) check="(( \$+functions[mise] && \$+functions[prompt_starship_precmd] && \$+functions[set_poshcontext] && \$+functions[_atuin_preexec] ))" ;;
+              fish) check="functions -q mise; and functions -q enable_transience; and functions -q set_poshcontext; and functions -q _atuin_preexec" ;;
+            esac
+            fresh "$check" || { echo "Tools not initialized as expected"; exit 1; }
+            echo "✓ Shell init without dotfiles"
+          '
 
   full-build:
     name: Full Build with ${{ matrix.engine }} on ${{ matrix.os }} (${{ matrix.arch }})

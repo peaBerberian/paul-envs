@@ -1,4 +1,4 @@
-# Dockerfile - Version: 2.2.0
+# Dockerfile - Version: 2.2.1
 # ===========================
 #
 # This "Dockerfile" sets a basic Ubuntu LTS environment with a shell, the wanted

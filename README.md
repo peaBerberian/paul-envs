@@ -306,7 +306,13 @@ dotfiles/
 
 paul-envs keeps a small set of runtime-owned paths out of that sync, including
 `.container-cache/`, `.container-local/`, `.initial-cache/`,
-and the generated `.container-overrides.*` files used for shell integration.
+and the generated `.container-env.*` and `.container-init.*` files used for shell
+integration.
+
+paul-envs sets its environment (tool paths, `XDG_*`, `PATH`...) at the start of
+your shell config, so your dotfiles already see it and may change it. It
+initializes tools (mise, starship, oh-my-posh, atuin) at the end, and only those
+your dotfiles did not initialize themselves.
 
 ## What gets preserved vs. ephemeral
 
