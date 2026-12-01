@@ -31,8 +31,8 @@ func Run(ctx context.Context, args []string, filestore *files.FileStore, console
 		writeCommandUsage(
 			console,
 			flagset,
-			"paul-envs run [project-name] [command...] [flags]",
-			"Run a project container or join the already running one. If no project name is provided, paul-envs asks you to choose one.",
+			"paul-envs run [flags] [project-name] [command...]",
+			"Run a project container or join the already running one. If no project name is provided, paul-envs asks you to choose one.\nFlags must come before the project name: everything after it is passed to the container command.",
 		)
 	}
 	if err := parseRunFlags(flagset, args); err != nil {

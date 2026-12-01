@@ -5,6 +5,33 @@ function __paul_envs_containers
     paul-envs list --names 2>/dev/null
 end
 
+# run stops parsing its own flags at the project name: everything after it is
+# the container command. Succeeds while no project name has been given yet.
+function __paul_envs_run_before_project
+    set -l tokens (commandline -opc)
+    set -l skip_value 0
+    set -l after_dashdash 0
+    for token in $tokens[3..-1]
+        if test $after_dashdash -eq 1
+            return 1
+        end
+        if test $skip_value -eq 1
+            set skip_value 0
+            continue
+        end
+        switch $token
+            case --engine -engine
+                set skip_value 1
+            case --
+                set after_dashdash 1
+            case '-*'
+            case '*'
+                return 1
+        end
+    end
+    return 0
+end
+
 # Main commands
 complete -c paul-envs -f -n __fish_use_subcommand -a interactive -d 'Start interactive mode'
 complete -c paul-envs -f -n __fish_use_subcommand -a create -d 'Create a container configuration'
@@ -55,7 +82,8 @@ complete -c paul-envs -n "__fish_seen_subcommand_from list" -l help -s h -d 'Sho
 
 complete -c paul-envs -n "__fish_seen_subcommand_from build" -l help -s h -d 'Show help' -f
 complete -c paul-envs -n "__fish_seen_subcommand_from build" -l no-cache -d 'Build without using cached layers' -f
-complete -c paul-envs -n "__fish_seen_subcommand_from run" -l help -s h -d 'Show help' -f
+complete -c paul-envs -n "__fish_seen_subcommand_from run; and __paul_envs_run_before_project" -l help -s h -d 'Show help' -f
+complete -c paul-envs -n "__fish_seen_subcommand_from run; and __paul_envs_run_before_project" -l engine -d 'Container engine' -xa 'docker podman'
 complete -c paul-envs -n "__fish_seen_subcommand_from remove" -l help -s h -d 'Show help' -f
 complete -c paul-envs -n "__fish_seen_subcommand_from remove" -l no-prompt -d 'Skip confirmation and require a project name' -f
 complete -c paul-envs -n "__fish_seen_subcommand_from version" -l help -s h -d 'Show help' -f
@@ -77,5 +105,6 @@ complete -c paul-envs -f -n "__fish_seen_subcommand_from stop kill" -a '(__paul_
 
 # Container name completion for build, run, remove
 complete -c paul-envs -f -n "__fish_seen_subcommand_from build" -a '(__paul_envs_containers)'
-complete -c paul-envs -f -n "__fish_seen_subcommand_from run" -a '(__paul_envs_containers)'
+complete -c paul-envs -f -n "__fish_seen_subcommand_from run; and __paul_envs_run_before_project" -a '(__paul_envs_containers)'
+complete -c paul-envs -f -n "__fish_seen_subcommand_from run; and not __paul_envs_run_before_project"
 complete -c paul-envs -f -n "__fish_seen_subcommand_from remove" -a '(__paul_envs_containers)'

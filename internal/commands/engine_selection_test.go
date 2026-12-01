@@ -124,7 +124,8 @@ func TestRunHelpIncludesEngineFlag(t *testing.T) {
 
 	got := out.String()
 	for _, fragment := range []string{
-		"Usage: paul-envs run [project-name] [command...] [flags]",
+		"Usage: paul-envs run [flags] [project-name] [command...]",
+		"Flags must come before the project name",
 		"--engine string",
 		"Container engine to use: docker or podman.",
 	} {

@@ -17,7 +17,7 @@ _paulenvs()
     local remove_flags="--help --no-prompt"
     local clean_flags="--help --no-prompt --engine --projects --config --managed-resources --build-cache"
     local engine_values="docker podman all"
-    local run_flags="--help"
+    local run_flags="--help --engine"
     local stop_flags="--help --engine --timeout"
     local kill_flags="--help --engine"
     local version_flags="--help --short"
@@ -92,10 +92,33 @@ _paulenvs()
             return 0
             ;;
         run)
-            if [[ $COMP_CWORD -eq 2 ]]; then
-                COMPREPLY=( $(compgen -W "$(_get_containers) ${run_flags}" -- ${cur}) )
-            elif [[ "${cur}" == --* ]]; then
-                COMPREPLY=( $(compgen -W "${run_flags}" -- ${cur}) )
+            # run stops parsing its own flags at the project name: everything
+            # after it is the container command.
+            # Bash splits "--engine=docker" into "--engine" "=" "docker".
+            local i=2 state=flags
+            while [[ $i -lt $COMP_CWORD ]]; do
+                case "${state}:${COMP_WORDS[i]}" in
+                    flags:--engine|flags:-engine)
+                        [[ "${COMP_WORDS[i+1]}" == "=" ]] && i=$((i + 1))
+                        i=$((i + 1))
+                        ;;
+                    flags:--) state=project ;;
+                    flags:-*) ;;
+                    *) state=command; break ;;
+                esac
+                i=$((i + 1))
+            done
+            local engine_word="${prev}"
+            [[ "${prev}" == "=" ]] && engine_word="${COMP_WORDS[COMP_CWORD-2]}"
+            [[ "${cur}" == "=" ]] && engine_word="${prev}" && cur=""
+            if [[ "${state}" == command ]]; then
+                COMPREPLY=()
+            elif [[ "${state}" == flags && ( "${engine_word}" == --engine || "${engine_word}" == -engine ) ]]; then
+                COMPREPLY=( $(compgen -W "docker podman" -- "${cur}") )
+            elif [[ "${state}" == flags && "${cur}" == -* ]]; then
+                COMPREPLY=( $(compgen -W "${run_flags}" -- "${cur}") )
+            else
+                COMPREPLY=( $(compgen -W "$(_get_containers)" -- "${cur}") )
             fi
             return 0
             ;;
