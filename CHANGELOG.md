@@ -4,6 +4,7 @@
 
 ### Bug fixes
 
+- Default new macOS projects to container IDs `1000:1000` to avoid Ubuntu group collisions, and map Podman's VM user to the configured IDs.
 - Fix tools initialized by user dotfiles (e.g. atuin's history) using paths outside of the persisted volumes. paul-envs now sets its environment at the start of shell configs instead of the end.
 - Stop paul-envs from initializing again tools user dotfiles already initialized, which undid their init options (e.g. `atuin init --disable-up-arrow`).
 

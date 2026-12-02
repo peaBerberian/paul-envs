@@ -97,7 +97,13 @@ func (c *PodmanEngine) RunContainer(ctx context.Context, project files.ProjectEn
 	if shouldUsePodmanKeepID() {
 		// Podman 6.2+ overrides the image USER with keep-id; the entrypoint needs
 		// container root before switching to the development user.
-		cmdArgs = append(cmdArgs, "--userns=keep-id", "--user", "0:0")
+		userNamespace := "keep-id"
+		if runtime.GOOS == "darwin" {
+			// Map the VM user to the image's development user. Neither identity
+			// needs to have the same IDs as the user on the Mac.
+			userNamespace += ":uid=" + buildCfg.Args["HOST_UID"] + ",gid=" + buildCfg.Args["HOST_GID"]
+		}
+		cmdArgs = append(cmdArgs, "--userns="+userNamespace, "--user", "0:0")
 	}
 	cmdArgs = append(cmdArgs,
 		"--rm",

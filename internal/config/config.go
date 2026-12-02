@@ -49,16 +49,11 @@ type Config struct {
 	// Default shell linked to the user in the container
 	Shell Shell
 
-	// UID of the container's user.
-	// It's better to synchronize it with the host to avoid permission issues when
-	// host directories are mounted inside the container, such as the project
-	// directory and dotfiles
+	// UID of the container's user: defaults to the host UID on Linux and
+	// 1000 on macOS/Windows, where host files are shared through a VM.
 	UID string
 
-	// GID of the container's user.
-	// It's better to synchronize it with the host to avoid permission issues when
-	// host directories are mounted inside the container, such as the project
-	// directory and dotfiles
+	// GID of the container's user, with the same platform defaults as UID.
 	GID string
 
 	// Whether to install the following languages and their tools, and the
@@ -113,9 +108,9 @@ type Config struct {
 	SeedDotfiles    bool
 }
 
-// New creates a config with UID/GID auto-detected.
+// New creates a config with platform-appropriate container UID/GID defaults.
 func New(username string, shell Shell) Config {
-	if runtime.GOOS == "windows" {
+	if runtime.GOOS == "windows" || runtime.GOOS == "darwin" {
 		return Config{
 			Username: username,
 			Shell:    shell,

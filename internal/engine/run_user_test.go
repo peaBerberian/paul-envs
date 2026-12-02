@@ -23,8 +23,11 @@ func TestRunContainerEntrypointUser(t *testing.T) {
 		engine ContainerEngine
 		ci     string
 		keepID bool
+		uid    string
+		gid    string
 	}{
 		{name: "podman keep-id", binary: "podman", engine: &PodmanEngine{}, keepID: true},
+		{name: "podman explicit IDs", binary: "podman", engine: &PodmanEngine{}, keepID: true, uid: "2000", gid: "3000"},
 		{name: "podman CI fallback", binary: "podman", engine: &PodmanEngine{}, ci: "true"},
 		{name: "docker image default", binary: "docker", engine: &DockerEngine{}},
 	}
@@ -40,8 +43,12 @@ func TestRunContainerEntrypointUser(t *testing.T) {
 				BuildConfigPath:   filepath.Join(dir, "build.conf"),
 				RuntimeConfigPath: filepath.Join(dir, "run.conf"),
 			}
+			uid, gid := tt.uid, tt.gid
+			if uid == "" {
+				uid, gid = "1000", "1000"
+			}
 			for path, content := range map[string]string{
-				project.BuildConfigPath:   "VERSION 1.0.0\nHOST_UID 1000\nHOST_GID 1000\nUSERNAME dev\nUSER_SHELL bash\n",
+				project.BuildConfigPath:   "VERSION 1.0.0\nHOST_UID " + uid + "\nHOST_GID " + gid + "\nUSERNAME dev\nUSER_SHELL bash\n",
 				project.RuntimeConfigPath: "VERSION 1.0.0\nPATH /host/project\n",
 			} {
 				if err := os.WriteFile(path, []byte(content), 0600); err != nil {
@@ -79,8 +86,22 @@ esac
 				t.Fatalf("image or command changed: %q", args)
 			}
 			options := args[:imageIndex]
-			if got := slices.Contains(options, "--userns=keep-id"); got != tt.keepID {
-				t.Fatalf("keep-id = %v, want %v: %q", got, tt.keepID, options)
+			wantNamespaces := []string{}
+			if tt.keepID {
+				mode := "--userns=keep-id"
+				if runtime.GOOS == "darwin" {
+					mode += ":uid=" + uid + ",gid=" + gid
+				}
+				wantNamespaces = append(wantNamespaces, mode)
+			}
+			gotNamespaces := []string{}
+			for _, option := range options {
+				if strings.HasPrefix(option, "--userns=") {
+					gotNamespaces = append(gotNamespaces, option)
+				}
+			}
+			if !slices.Equal(gotNamespaces, wantNamespaces) {
+				t.Fatalf("namespace options = %q, want %q", gotNamespaces, wantNamespaces)
 			}
 			userIndex := slices.Index(options, "--user")
 			if tt.keepID {

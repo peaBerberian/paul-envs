@@ -64,8 +64,8 @@ INSTALL_FIREFOX {{.InstallFirefox}}
 # Extra Ubuntu packages, space-separated. Leave empty for none.
 SUPPLEMENTARY_PACKAGES {{.Packages}}
 
-# Container user/group IDs. Keep these aligned with the host to avoid
-# permission mismatches on mounted paths.
+# Container user/group IDs. Defaults: host IDs on Linux, 1000:1000 on
+# macOS/Windows. macOS Podman maps the VM user to these container IDs.
 HOST_UID {{.HostUID}}
 HOST_GID {{.HostGID}}
 

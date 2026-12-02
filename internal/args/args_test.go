@@ -26,6 +26,21 @@ func TestBuildConfig_LeavesLanguagesUnsetForInteractivePrompting(t *testing.T) {
 	}
 }
 
+func TestBuildConfigPreservesExplicitIdentity(t *testing.T) {
+	cons := console.New(context.Background(), strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{})
+	parsed, _, err := parseFlags([]string{"--uid", "2000", "--gid", "3000"}, cons)
+	if err != nil {
+		t.Fatal(err)
+	}
+	cfg, err := buildConfig(t.TempDir(), parsed)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.UID != "2000" || cfg.GID != "3000" {
+		t.Fatalf("explicit identity = %s:%s, want 2000:3000", cfg.UID, cfg.GID)
+	}
+}
+
 func TestValidateNoPromptConfig_DefaultsUnsetLanguagesToNone(t *testing.T) {
 	cfg := config.New("dev", config.ShellBash)
 
