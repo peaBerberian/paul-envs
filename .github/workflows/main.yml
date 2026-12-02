@@ -1247,12 +1247,22 @@ jobs:
           printf 'default-dotfiles-source\n' > "$DEFAULT_DOTFILES_DIR/.paul-envs-dotfiles-source"
           printf 'override-dotfiles-source\n' > "$ALT_DOTFILES_DIR/.paul-envs-dotfiles-source"
 
+          # ~/.claude and ~/.codex are symlinks into the persisted local volume
+          mkdir -p "$DEFAULT_DOTFILES_DIR/.claude" "$DEFAULT_DOTFILES_DIR/.codex"
+          printf 'claude-dotfiles-source\n' > "$DEFAULT_DOTFILES_DIR/.claude/.paul-envs-dotfiles-source"
+          printf 'codex-dotfiles-source\n' > "$DEFAULT_DOTFILES_DIR/.codex/.paul-envs-dotfiles-source"
+
       - name: Test runtime dotfiles sync
         shell: bash
         run: |
           timeout 30s ./paul-envs run full-build bash -c '
+            set -eu
             test -f ~/.paul-envs-dotfiles-source
             test "$(cat ~/.paul-envs-dotfiles-source)" = "default-dotfiles-source"
+            test -L ~/.claude
+            test -L ~/.codex
+            test "$(cat "$CLAUDE_CONFIG_DIR/.paul-envs-dotfiles-source")" = "claude-dotfiles-source"
+            test "$(cat ~/.container-local/state/codex/.paul-envs-dotfiles-source)" = "codex-dotfiles-source"
           '
 
       - name: Test DOTFILES_PATH override

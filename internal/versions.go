@@ -33,7 +33,8 @@ var Version = utils.Version{
 //     `~/.claude.json` persists. Export tool-specific envs per install step
 //     instead of through `ENV`.
 //   - 2.2.1: Set shell envs at the start of shell configs, so user dotfiles see
-//     them. Only initialize tools user dotfiles did not initialize.
+//     them. Only initialize tools user dotfiles did not initialize. Follow
+//     symlinked directories (e.g. `~/.claude`) when syncing dotfiles.
 var DockerfileVersion = utils.Version{
 	Major: 2,
 	Minor: 2,

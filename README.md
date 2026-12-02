@@ -309,6 +309,9 @@ paul-envs keeps a small set of runtime-owned paths out of that sync, including
 and the generated `.container-env.*` and `.container-init.*` files used for shell
 integration.
 
+Files deleted from `dotfiles/.claude/` or `dotfiles/.codex/` stay in the
+container, as those directories are kept between runs.
+
 paul-envs sets its environment (tool paths, `XDG_*`, `PATH`...) at the start of
 your shell config, so your dotfiles already see it and may change it. It
 initializes tools (mise, starship, oh-my-posh, atuin) at the end, and only those

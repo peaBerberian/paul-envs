@@ -211,6 +211,13 @@ sync_dotfiles() {
         return
     fi
 
+    # `--dereference` on extraction: some $HOME directories (e.g. `~/.claude`,
+    # `~/.codex`) are symlinks into the persisted local volume. Without the flag,
+    # tar replaces them with plain directories: the tool then never sees the
+    # synced files (Claude reads `$CLAUDE_CONFIG_DIR`) or its state stops
+    # being persisted. `--keep-directory-symlink` is not enough: tar versions
+    # patched for CVE-2025-45582 refuse to follow a symlink leaving its
+    # parent directory, which `--dereference` disables.
     su "${CONTAINER_USERNAME}" -s /bin/sh -c '
         set -eu
         cd "'"$DOTFILES_MOUNT_DIR"'"
@@ -222,7 +229,7 @@ sync_dotfiles() {
             --exclude=".container-init.*" \
             --exclude=.paul-env \
             --exclude=.paul-envs \
-            -cf - . | tar -C "$HOME" -xf -
+            -cf - . | tar -C "$HOME" --dereference -xf -
     '
 }
 

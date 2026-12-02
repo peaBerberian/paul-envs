@@ -19,6 +19,7 @@ func TestEmbeddedEntrypointContainsRuntimeManagement(t *testing.T) {
 		"--exclude=.container-cache",
 		`--exclude=".container-env.*"`,
 		`--exclude=".container-init.*"`,
+		`tar -C "$HOME" --dereference -xf -`,
 		"paul-envs managed $1 env",
 		"paul-envs managed $1 init",
 		"paul-envs managed fish env",
