@@ -3,8 +3,10 @@ package engine
 import (
 	"bytes"
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"net/url"
 	"os"
 	"os/exec"
 	"regexp"
@@ -382,10 +384,12 @@ func (c *PodmanEngine) checkPermissions(ctx context.Context) error {
 	cmd.Stderr = &stderr
 
 	if err := cmd.Run(); err != nil {
+		if mErr := c.diagnoseMachine(ctx); mErr != nil {
+			return mErr
+		}
 		stderrStr := stderr.String()
 		if strings.Contains(stderrStr, "permission denied") ||
-			strings.Contains(stderrStr, "access denied") ||
-			strings.Contains(stderrStr, "cannot connect to Podman") {
+			strings.Contains(stderrStr, "access denied") {
 			return errors.New("permission denied. Please check Podman permissions")
 		}
 		return fmt.Errorf("failed to connect to Podman: %w\n%s", err, stderrStr)
@@ -601,4 +605,123 @@ func supportsKeepID() bool {
 		return true
 	}
 	return strings.TrimSpace(string(data)) != "0"
+}
+
+// On macOS and Windows, Podman is a remote client talking to a Linux VM (a
+// "Podman machine"). When that VM is not running, every Podman command fails.
+//
+// To explain that failure we rely on Podman's structured JSON output rather
+// than on its error messages:
+//   - `podman system connection list --format json` tells us whether the
+//     default connection points to a Podman machine (`IsMachine`).
+//   - `podman machine list --format json` tells us whether that machine is
+//     running (`Running`, `Starting`).
+//
+// Both commands only read local configuration/state, so they work while the
+// machine is stopped. Any unexpected output or failure makes the diagnosis
+// stay silent so that the caller falls back to its generic error.
+//
+// Compatibility (checked against Podman's sources from v4.3 to v6.2):
+//   - `IsMachine` is only present in the connection list since Podman v4.3.
+//     Before that, it decodes as false and the diagnosis stays silent.
+//   - `Name`, `Running`, `Starting` and `Port` are in `podman machine list`
+//     since v4.2.
+//   - Every machine provider (qemu, applehv, libkrun, hyperv, wsl) names its
+//     connections `<name>` and `<name>-root`, with an URI targeting the
+//     machine's SSH port.
+//   - Before v6.0, `podman machine list` only lists the current provider's
+//     machines, so the default connection's machine may be absent from it:
+//     we stay silent in that case.
+//   - Since v6.0, machines of all providers are listed and may share a name,
+//     so, like Podman itself, we also compare the machine's port.
+
+// Subset of a `podman system connection list --format json` entry.
+type podmanConnection struct {
+	Name      string
+	URI       string
+	IsMachine bool
+	Default   bool
+}
+
+// Subset of a `podman machine list --format json` entry.
+type podmanMachine struct {
+	Name     string
+	Port     int
+	Running  bool
+	Starting bool
+}
+
+// Check whether a Podman failure is caused by the Podman machine not running.
+// Returns an actionable error if so, `nil` if no such diagnosis can be made.
+//
+// Only meant to be called after a Podman command already failed.
+func (c *PodmanEngine) diagnoseMachine(ctx context.Context) error {
+	// These variables make Podman use another connection than the default one,
+	// which is the only one we inspect here.
+	if os.Getenv("CONTAINER_HOST") != "" || os.Getenv("CONTAINER_CONNECTION") != "" {
+		return nil
+	}
+
+	connectionsJSON, err := exec.CommandContext(ctx, "podman", "system", "connection", "list", "--format", "json").Output()
+	if err != nil {
+		return nil
+	}
+	conn, ok := defaultMachineConnection(connectionsJSON)
+	if !ok {
+		// Native Podman (e.g. on Linux) or a remote non-machine connection
+		return nil
+	}
+
+	machinesJSON, err := exec.CommandContext(ctx, "podman", "machine", "list", "--format", "json").Output()
+	if err != nil {
+		return nil
+	}
+	return machineStateError(conn, machinesJSON)
+}
+
+// Returns the default Podman connection if it targets a Podman machine.
+func defaultMachineConnection(connectionsJSON []byte) (podmanConnection, bool) {
+	var connections []podmanConnection
+	if err := json.Unmarshal(connectionsJSON, &connections); err != nil {
+		return podmanConnection{}, false
+	}
+	for _, conn := range connections {
+		if conn.Default {
+			return conn, conn.IsMachine
+		}
+	}
+	return podmanConnection{}, false
+}
+
+// Returns an actionable error if the machine behind the given connection is
+// known not to be running, `nil` otherwise or if it cannot be determined.
+func machineStateError(conn podmanConnection, machinesJSON []byte) error {
+	uri, err := url.Parse(conn.URI)
+	if err != nil || uri.Port() == "" {
+		return nil
+	}
+	var machines []podmanMachine
+	if err := json.Unmarshal(machinesJSON, &machines); err != nil {
+		return nil
+	}
+	for _, m := range machines {
+		// Podman names a machine's connections `<name>` (rootless) and
+		// `<name>-root` (rootful).
+		if conn.Name != m.Name && conn.Name != m.Name+"-root" {
+			continue
+		}
+		if uri.Port() != strconv.Itoa(m.Port) {
+			// Same name, but another provider's machine
+			continue
+		}
+		switch {
+		case m.Running:
+			return nil
+		case m.Starting:
+			return fmt.Errorf("the Podman machine %q is still starting, please retry once it is running", m.Name)
+		default:
+			return fmt.Errorf("the Podman machine %q is not running.\nStart it with:\n  podman machine start %s", m.Name, m.Name)
+		}
+	}
+	return nil
 }

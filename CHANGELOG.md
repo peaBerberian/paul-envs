@@ -9,6 +9,10 @@
 - Fix tools initialized by user dotfiles (e.g. atuin's history) using paths outside of the persisted volumes. paul-envs now sets its environment at the start of shell configs instead of the end.
 - Stop paul-envs from initializing again tools user dotfiles already initialized, which undid their init options (e.g. `atuin init --disable-up-arrow`).
 
+### Improvements
+
+- On macOS and Windows, tell users to run `podman machine start` when a Podman command fails because the Podman machine is stopped, instead of a generic connection error.
+
 ## v0.10.0 (2026-11-28)
 
 ### Bug fixes

@@ -74,7 +74,7 @@ func TestStorageUsageByProject(t *testing.T) {
 				if err != nil {
 					t.Fatal(err)
 				}
-				if strings.Count(string(calls), "system\n") != 1 {
+				if strings.Count(string(calls), "system df\n") != 1 {
 					t.Fatalf("volume usage must be queried once: %s", calls)
 				}
 			})
@@ -85,7 +85,7 @@ func TestStorageUsageByProject(t *testing.T) {
 func installStorageTestEngine(t *testing.T, binary, dir string) {
 	t.Helper()
 	script := `#!/bin/sh
-printf '%s\n' "$1" >> "$PAUL_STORAGE_CALLS"
+printf '%s %s\n' "$1" "$2" >> "$PAUL_STORAGE_CALLS"
 case "$1" in
     system)
         [ "$2" = df ] && [ "$3" = --verbose ] || exit 9
