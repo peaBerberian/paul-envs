@@ -86,6 +86,27 @@ esac
 				t.Fatalf("image or command changed: %q", args)
 			}
 			options := args[:imageIndex]
+			cacheMount := "paulenv-shared-cache:/home/dev/.container-cache"
+			if tt.binary == "podman" {
+				cacheMount += ":z"
+			}
+			wantMounts := []string{
+				"/host/project:/home/dev/projects/demo",
+				cacheMount,
+				"paulenv-demo-local:/home/dev/.container-local",
+			}
+			gotMounts := []string{}
+			for i, option := range options {
+				if option == "--volume" {
+					if i+1 >= len(options) {
+						t.Fatalf("missing volume argument: %q", options)
+					}
+					gotMounts = append(gotMounts, options[i+1])
+				}
+			}
+			if !slices.Equal(gotMounts, wantMounts) {
+				t.Fatalf("volume mounts = %q, want %q", gotMounts, wantMounts)
+			}
 			wantNamespaces := []string{}
 			if tt.keepID {
 				mode := "--userns=keep-id"

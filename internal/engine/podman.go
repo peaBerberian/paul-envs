@@ -111,7 +111,7 @@ func (c *PodmanEngine) RunContainer(ctx context.Context, project files.ProjectEn
 		"--name", projectContainerName(project.ProjectName),
 		"--workdir", workDir,
 		"--volume", runtimeCfg.ProjectPath+":"+projectMount,
-		"--volume", sharedCacheVolumeName+":/home/"+username+"/.container-cache",
+		"--volume", sharedCacheVolumeName+":/home/"+username+"/.container-cache:z",
 		"--volume", projectLocalVolumeName(project.ProjectName)+":/home/"+username+"/.container-local",
 	)
 	if runtimeCfg.DotfilesPath != "" {
