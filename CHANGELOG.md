@@ -13,6 +13,7 @@
 ### Improvements
 
 - On macOS and Windows, tell users to run `podman machine start` when a Podman command fails because the Podman machine is stopped, instead of a generic connection error.
+- Shell completions now offer `run --engine`, and suggest nothing after `run`'s project name, where arguments go to the container command.
 
 ## v0.10.0 (2026-11-28)
 

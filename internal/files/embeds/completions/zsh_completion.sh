@@ -77,19 +77,24 @@ _paulenvs() {
                     _arguments \
                         '(-h --help)'{-h,--help}'[Show help]' \
                         '--no-cache[Build without using cached layers]' \
-                        "2:container name:(${containers[@]})"
+                        "2:container name:(${containers[*]})"
                     ;;
                 run)
-                    _arguments \
+                    # run stops parsing its own flags at the project name:
+                    # everything after it is the container command.
+                    shift words
+                    (( CURRENT-- ))
+                    _arguments -S -A '-*' \
                         '(-h --help)'{-h,--help}'[Show help]' \
-                        "2:container name:(${containers[@]})" \
-                        '*:command:'
+                        '--engine=[Container engine]:engine:(docker podman)' \
+                        "1:project name:(${containers[*]})" \
+                        '*::command: '
                     ;;
                 remove)
                     _arguments \
                         '(-h --help)'{-h,--help}'[Show help]' \
                         '--no-prompt[Skip confirmation and require a project name]' \
-                        "2:container name:(${containers[@]})"
+                        "2:container name:(${containers[*]})"
                     ;;
                 help)
                     # No additional arguments
@@ -119,13 +124,13 @@ _paulenvs() {
                         '(-h --help)'{-h,--help}'[Show help]' \
                         '--engine[Container engine]:engine:(docker podman)' \
                         '--timeout[Seconds before forceful termination; -1 waits indefinitely]:seconds:' \
-                        "2:project name:(${containers[@]})"
+                        "2:project name:(${containers[*]})"
                     ;;
                 kill)
                     _arguments \
                         '(-h --help)'{-h,--help}'[Show help]' \
                         '--engine[Container engine]:engine:(docker podman)' \
-                        "2:project name:(${containers[@]})"
+                        "2:project name:(${containers[*]})"
                     ;;
                 interactive)
                     _arguments \
