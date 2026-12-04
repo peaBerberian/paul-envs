@@ -20,7 +20,8 @@ func main() {
 	// Console: Handle input/output messages
 	console := console.New(ctx, os.Stdin, os.Stdout, os.Stderr)
 
-	// FileStore: Handle Compose and Environment files
+	// FileStore: Handle project configuration (build.conf, run.conf, dotfiles)
+	// and embedded base files (Dockerfile, entrypoint)
 	filestore, err := files.NewFileStore()
 	if err != nil {
 		console.Error("Error: %v", err)

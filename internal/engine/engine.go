@@ -1,8 +1,7 @@
 // # engine.go
-// This file draft a base `ContainerEngine` interface to be able to build
-// containers through various implementations of OCI and the compose spec.
-// It was initially thought for docker compose and might necessitate heavy
-// updates to integrate other "engines"
+// This file defines the `ContainerEngine` interface, used to build project
+// images and manage their containers, volumes and networks. It is implemented
+// for Docker (`docker.go`) and Podman (`podman.go`).
 
 package engine
 
