@@ -153,10 +153,10 @@ Here's an example of a real-life usage:
 ```sh
 # Will create a container named `myapp` with a default `zsh` shell and many
 # configurations. Also mount your `.git-credentials` readonly to the container.
-paul-envs create myapp ~/work/api \
-  --name myProject \
+paul-envs create ~/work/api \
+  --name myapp \
   --shell zsh \
-  --node-version 22.11.0 \
+  --nodejs 22.11.0 \
   --git-name "John Doe" \
   --git-email "john@example.com" \
   --port 8000 \
@@ -240,7 +240,7 @@ paul-envs interactive
 # Display global help
 paul-envs help
 
-# Uninstall paul-envs completely from your system (remove all projects, config etc.)
+# Clean up paul-envs configuration and managed container resources
 paul-envs clean
 
 # Gracefully stop a project and all joined sessions (optional timeout in seconds)
