@@ -382,6 +382,7 @@ jobs:
             --open-code \
             --claude-code \
             --codex \
+            --pi \
             --firefox
 
           # Verify all tools are enabled
@@ -395,6 +396,8 @@ jobs:
           grep '^INSTALL_OPEN_CODE true$' "$PROJECTS_PATH"/test-all-tools/build.conf
           grep '^INSTALL_CLAUDE_CODE true$' "$PROJECTS_PATH"/test-all-tools/build.conf
           grep '^INSTALL_CODEX true$' "$PROJECTS_PATH"/test-all-tools/build.conf
+          grep '^INSTALL_PI true$' "$PROJECTS_PATH"/test-all-tools/build.conf
+          grep '^INSTALL_NODE latest$' "$PROJECTS_PATH"/test-all-tools/build.conf
           grep '^INSTALL_FIREFOX true$' "$PROJECTS_PATH"/test-all-tools/build.conf
 
       - name: Test multiple ports

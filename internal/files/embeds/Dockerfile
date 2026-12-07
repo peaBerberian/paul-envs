@@ -1,4 +1,4 @@
-# Dockerfile - Version: 2.2.1
+# Dockerfile - Version: 2.3.0
 # ===========================
 #
 # This "Dockerfile" sets a basic Ubuntu LTS environment with a shell, the wanted
@@ -81,6 +81,7 @@ ARG INSTALL_DELTA=false
 ARG INSTALL_OPEN_CODE=false
 ARG INSTALL_CLAUDE_CODE=false
 ARG INSTALL_CODEX=false
+ARG INSTALL_PI=false
 ARG INSTALL_FIREFOX=false
 ARG INSTALL_NODE=none
 ARG INSTALL_RUST=none
@@ -365,6 +366,20 @@ RUN export MISE_DATA_DIR=/home/${USERNAME}/.local/share/mise \
       # Set up Go paths for persistence
       mkdir -p /home/${USERNAME}/.container-local/gopath /home/${USERNAME}/.container-cache/go/mod; \
     fi
+
+# Install pi (optional). Its state (`~/.pi/agent`) goes to the persisted local
+# volume.
+RUN if [ "$INSTALL_PI" = "true" ]; then \
+    export PATH="/home/${USERNAME}/.local/bin:$PATH" && \
+    if [ "$INSTALL_MISE" = "true" ]; then \
+      export MISE_DATA_DIR=/home/${USERNAME}/.local/share/mise && \
+      NODE_BIN_DIR="$(dirname "$(mise which node)")" && \
+      export PATH="${NODE_BIN_DIR}:$PATH"; \
+    fi && \
+    mkdir -p $XDG_STATE_HOME/pi /home/${USERNAME}/.pi && \
+    ln -sfn $XDG_STATE_HOME/pi /home/${USERNAME}/.pi/agent && \
+    npm install -g --engine-strict --ignore-scripts @earendil-works/pi-coding-agent@latest; \
+  fi
 
 
 #############################################

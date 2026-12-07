@@ -32,19 +32,24 @@ var Version = utils.Version{
 //     Disable Claude Code's auto-updater. Set `CLAUDE_CONFIG_DIR` so
 //     `~/.claude.json` persists. Export tool-specific envs per install step
 //     instead of through `ENV`.
-//   - 2.2.1: Set shell envs at the start of shell configs, so user dotfiles see
-//     them. Only initialize tools user dotfiles did not initialize. Follow
-//     symlinked directories (e.g. `~/.claude`) when syncing dotfiles.
+//   - 2.3.0: Added `INSTALL_PI` env, keeping pi's state in the persisted
+//     local volume. Set shell envs at the start of shell configs, so user
+//     dotfiles see them. Only initialize tools user dotfiles did not
+//     initialize. Follow symlinked directories (e.g. `~/.claude`) when
+//     syncing dotfiles.
 var DockerfileVersion = utils.Version{
 	Major: 2,
-	Minor: 2,
-	Patch: 1,
+	Minor: 3,
+	Patch: 0,
 }
 
 // Format of generated build.conf files.
+//
+// # Changes
+//   - 1.2.0: Added `INSTALL_PI` directive
 var BuildConfigVersion = utils.Version{
 	Major: 1,
-	Minor: 1,
+	Minor: 2,
 	Patch: 0,
 }
 

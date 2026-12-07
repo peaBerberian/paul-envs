@@ -88,6 +88,8 @@ export ATUIN_DB_PATH="${HOME_DIR}/.container-local/atuin/history.db"
 export COREPACK_HOME="${HOME_DIR}/.container-cache/corepack"
 # Claude ignores XDG; this also moves ~/.claude.json
 export CLAUDE_CONFIG_DIR="${HOME_DIR}/.container-local/state/claude"
+# pi is updated by rebuilding the image
+export PI_SKIP_VERSION_CHECK=1
 export HISTFILE="${HOME_DIR}/.container-local/.bash_history"
 export PIP_CACHE_DIR="\$HOME/.container-cache/pip"
 export GOPATH="\$HOME/.container-local/gopath"
@@ -129,6 +131,8 @@ export ATUIN_DB_PATH="${HOME_DIR}/.container-local/atuin/history.db"
 export COREPACK_HOME="${HOME_DIR}/.container-cache/corepack"
 # Claude ignores XDG; this also moves ~/.claude.json
 export CLAUDE_CONFIG_DIR="${HOME_DIR}/.container-local/state/claude"
+# pi is updated by rebuilding the image
+export PI_SKIP_VERSION_CHECK=1
 export HISTFILE="${HOME_DIR}/.container-local/.zsh_history"
 export PIP_CACHE_DIR="\$HOME/.container-cache/pip"
 export GOPATH="\$HOME/.container-local/gopath"
@@ -167,6 +171,8 @@ set -gx ATUIN_DB_PATH ${HOME_DIR}/.container-local/atuin/history.db
 set -gx COREPACK_HOME ${HOME_DIR}/.container-cache/corepack
 # Claude ignores XDG; this also moves ~/.claude.json
 set -gx CLAUDE_CONFIG_DIR ${HOME_DIR}/.container-local/state/claude
+# pi is updated by rebuilding the image
+set -gx PI_SKIP_VERSION_CHECK 1
 set -gx PIP_CACHE_DIR \$HOME/.container-cache/pip
 set -gx GOPATH \$HOME/.container-local/gopath
 set -gx GOMODCACHE \$HOME/.container-cache/go/mod
@@ -269,7 +275,7 @@ fi
 chown -R "${CONTAINER_USERNAME}:${CONTAINER_USERNAME}" "$CONTAINER_CACHE_DIR" 2>/dev/null || true
 
 # Local state starts empty; only symlinks from $HOME into it need a target
-for link in "${HOME_DIR}/.claude" "${HOME_DIR}/.codex"; do
+for link in "${HOME_DIR}/.claude" "${HOME_DIR}/.codex" "${HOME_DIR}/.pi/agent"; do
     if [ -L "$link" ]; then
         mkdir -p "$(readlink "$link")"
     fi

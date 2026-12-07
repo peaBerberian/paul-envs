@@ -53,6 +53,7 @@ type BuildTemplateData struct {
 	InstallOpenCode   string
 	InstallClaudeCode string
 	InstallCodex      string
+	InstallPi         string
 	InstallFirefox    string
 }
 

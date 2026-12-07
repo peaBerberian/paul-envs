@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+### Features
+
+- Add `pi` LLM "agentic" tool through `create --pi`. Its state (`~/.pi/agent`) is kept between runs.
+
 ### Bug fixes
 
 - Fix shared-cache access on SELinux systems by labeling Podman's cache mount as shared (`:z`).

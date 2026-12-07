@@ -47,6 +47,7 @@ func TestFileStore_CreateProjectFiles(t *testing.T) {
 		InstallOpenCode:   "false",
 		InstallClaudeCode: "false",
 		InstallCodex:      "false",
+		InstallPi:         "false",
 		InstallFirefox:    "false",
 	}
 

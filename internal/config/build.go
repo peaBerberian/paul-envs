@@ -39,6 +39,7 @@ var boolBuildDirectives = map[string]struct{}{
 	"INSTALL_OPEN_CODE":   {},
 	"INSTALL_CLAUDE_CODE": {},
 	"INSTALL_CODEX":       {},
+	"INSTALL_PI":          {},
 	"INSTALL_FIREFOX":     {},
 	"ENABLE_WASM":         {},
 	"ENABLE_SSH":          {},

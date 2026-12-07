@@ -219,6 +219,7 @@ func TestRunRebuildDecisionDetectsEngineSwitch(t *testing.T) {
 			InstallOpenCode:   "false",
 			InstallClaudeCode: "false",
 			InstallCodex:      "false",
+			InstallPi:         "false",
 			InstallFirefox:    "false",
 		},
 		files.RuntimeTemplateData{

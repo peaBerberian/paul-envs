@@ -193,6 +193,77 @@ func TestParseFlags_ReturnsHelpError(t *testing.T) {
 	}
 }
 
+func TestParseAndPrompt_NoPromptPiSetsNode(t *testing.T) {
+	store, err := files.NewFileStore()
+	if err != nil {
+		t.Fatalf("NewFileStore() error = %v", err)
+	}
+	cons := console.New(context.Background(), strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{})
+
+	cfg, err := ParseAndPrompt([]string{
+		t.TempDir(),
+		"--no-prompt",
+		"--name", "test-pi-no-node",
+		"--pi",
+	}, cons, store)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if !cfg.InstallPi {
+		t.Fatal("expected pi to be selected")
+	}
+	if cfg.InstallNode != config.VersionLatest {
+		t.Fatalf("InstallNode = %q, want %q", cfg.InstallNode, config.VersionLatest)
+	}
+}
+
+func TestParseAndPrompt_NoPromptPiKeepsNodeVersion(t *testing.T) {
+	store, err := files.NewFileStore()
+	if err != nil {
+		t.Fatalf("NewFileStore() error = %v", err)
+	}
+	cons := console.New(context.Background(), strings.NewReader(""), &bytes.Buffer{}, &bytes.Buffer{})
+
+	cfg, err := ParseAndPrompt([]string{
+		t.TempDir(),
+		"--no-prompt",
+		"--name", "test-pi-node",
+		"--pi",
+		"--nodejs", "24.1.0",
+	}, cons, store)
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if cfg.InstallNode != "24.1.0" {
+		t.Fatalf("InstallNode = %q, want 24.1.0", cfg.InstallNode)
+	}
+}
+
+func TestPromptMissing_PiSetsNode(t *testing.T) {
+	var out bytes.Buffer
+	cfg := config.New("dev", config.ShellZsh)
+	cfg.InstallMise = false
+	cfg.InstallPi = true
+	cfg.EnableSudo = true
+	cfg.EnableSsh = true
+	cfg.Packages = []string{"git"}
+	cfg.Ports = []uint16{3000}
+	cfg.Volumes = []string{"/tmp:/tmp"}
+
+	// No language, no dev tool, keep the preselected agent
+	cons := console.New(context.Background(), strings.NewReader("\n\n\n"), &out, &bytes.Buffer{})
+
+	if err := promptMissing(cons, &cfg); err != nil {
+		t.Fatalf("promptMissing() error = %v", err)
+	}
+	if !cfg.InstallPi {
+		t.Fatal("expected pi to stay selected")
+	}
+	if cfg.InstallNode != config.VersionLatest {
+		t.Fatalf("InstallNode = %q, want %q", cfg.InstallNode, config.VersionLatest)
+	}
+}
+
 func TestPromptMissing_ConfirmsPrefilledLanguages(t *testing.T) {
 	var out bytes.Buffer
 	cfg := config.New("dev", config.ShellZsh)

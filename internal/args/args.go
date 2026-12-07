@@ -80,8 +80,11 @@ func ParseAndPrompt(args []string, cons *console.Console, filestor *files.FileSt
 				return config.Config{}, err
 			}
 		}
-	} else if err := validateNoPromptConfig(&cfg); err != nil {
-		return config.Config{}, err
+	} else {
+		if err := validateNoPromptConfig(&cfg); err != nil {
+			return config.Config{}, err
+		}
+		enableNodeForPi(cons, &cfg)
 	}
 
 	// Final validation for mise requirement
@@ -121,6 +124,7 @@ type parsedFlags struct {
 	installOpenCode   bool
 	installClaudeCode bool
 	installCodex      bool
+	installPi         bool
 	installFirefox    bool
 	packages          []string
 	ports             []string
@@ -177,6 +181,7 @@ func newCreateFlagSet(p *parsedFlags, noPrompt *bool, cons *console.Console) *fl
 	flagset.BoolVar(&p.installOpenCode, "open-code", false, "Add OpenCode (LLM agentic tool) to the container")
 	flagset.BoolVar(&p.installClaudeCode, "claude-code", false, "Add Claude Code (LLM agentic tool) to the container")
 	flagset.BoolVar(&p.installCodex, "codex", false, "Add Codex (LLM agentic tool) to the container")
+	flagset.BoolVar(&p.installPi, "pi", false, "Add pi (LLM agentic tool) to the container")
 	flagset.BoolVar(&p.installFirefox, "firefox", false, "Add Mozilla Firefox (Web browser) to the container")
 	flagset.Var((*stringSliceFlag)(&p.packages), "package", "Additional Ubuntu package to install in the container. This option can be repeated for multiple packages")
 	flagset.Var((*stringSliceFlag)(&p.ports), "port", "Expose container port. This option can be repeated for exposing multiple ports")
@@ -298,6 +303,7 @@ func buildConfig(projectPath string, p *parsedFlags) (config.Config, error) {
 	cfg.InstallOpenCode = p.installOpenCode
 	cfg.InstallClaudeCode = p.installClaudeCode
 	cfg.InstallCodex = p.installCodex
+	cfg.InstallPi = p.installPi
 	cfg.InstallFirefox = p.installFirefox
 
 	// Project name
@@ -407,6 +413,7 @@ func promptMissing(cons *console.Console, cfg *config.Config) error {
 			return err
 		}
 	}
+	enableNodeForPi(cons, cfg)
 
 	// Sudo
 	if !cfg.EnableSudo {
@@ -537,11 +544,21 @@ func hasAnyDevTool(cfg *config.Config) bool {
 }
 
 func hasAnyAgenticTool(cfg *config.Config) bool {
-	return cfg.InstallOpenCode || cfg.InstallClaudeCode || cfg.InstallCodex
+	return cfg.InstallOpenCode || cfg.InstallClaudeCode || cfg.InstallCodex || cfg.InstallPi
 }
 
 func needsExactVersion(version string) bool {
 	return version != "" && version != config.VersionNone && version != config.VersionLatest
+}
+
+// pi is installed with npm
+func enableNodeForPi(cons *console.Console, cfg *config.Config) {
+	if !cfg.InstallPi || (cfg.InstallNode != "" && cfg.InstallNode != config.VersionNone) {
+		return
+	}
+	cfg.InstallNode = config.VersionLatest
+	cons.WriteLn("")
+	cons.Warn("Node.js set to \"latest\" for pi.")
 }
 
 func validateNoPromptConfig(cfg *config.Config) error {
@@ -692,6 +709,9 @@ func selectedAgenticTools(cfg *config.Config) []string {
 	if cfg.InstallCodex {
 		selected = append(selected, "codex")
 	}
+	if cfg.InstallPi {
+		selected = append(selected, "pi")
+	}
 	return selected
 }
 
@@ -718,6 +738,7 @@ func resetAgenticTools(cfg *config.Config) {
 	cfg.InstallOpenCode = false
 	cfg.InstallClaudeCode = false
 	cfg.InstallCodex = false
+	cfg.InstallPi = false
 }
 
 // Prompt functions
@@ -946,6 +967,7 @@ func promptAgenticTool(cons *console.Console, cfg *config.Config) error {
 		cons.WriteLn("  1) opencode")
 		cons.WriteLn("  2) Claude Code")
 		cons.WriteLn("  3) OpenAI's codex")
+		cons.WriteLn("  4) pi")
 
 		choices, err := cons.AskString("Choice", "none")
 		if err != nil {
@@ -963,6 +985,8 @@ func promptAgenticTool(cons *console.Console, cfg *config.Config) error {
 				cfg.InstallClaudeCode = true
 			case "3":
 				cfg.InstallCodex = true
+			case "4":
+				cfg.InstallPi = true
 			case "none":
 				return nil
 			default:
@@ -978,6 +1002,7 @@ func promptAgenticTool(cons *console.Console, cfg *config.Config) error {
 			cfg.InstallOpenCode = false
 			cfg.InstallClaudeCode = false
 			cfg.InstallCodex = false
+			cfg.InstallPi = false
 			continue
 		}
 

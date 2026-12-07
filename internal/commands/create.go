@@ -70,6 +70,7 @@ func generateProjectFiles(cfg *config.Config, filestore *files.FileStore) error 
 		InstallOpenCode:   strconv.FormatBool(cfg.InstallOpenCode),
 		InstallClaudeCode: strconv.FormatBool(cfg.InstallClaudeCode),
 		InstallCodex:      strconv.FormatBool(cfg.InstallCodex),
+		InstallPi:         strconv.FormatBool(cfg.InstallPi),
 		InstallFirefox:    strconv.FormatBool(cfg.InstallFirefox),
 	}
 

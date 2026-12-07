@@ -93,6 +93,7 @@ type Config struct {
 	InstallOpenCode   bool
 	InstallClaudeCode bool
 	InstallCodex      bool
+	InstallPi         bool
 	InstallFirefox    bool
 
 	Ports    []uint16
