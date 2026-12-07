@@ -1,8 +1,10 @@
 # paul-envs
 
-`paul-envs` is a dev container manager to let me easily work on multiple large
-projects with rapidly changing dependencies in isolated and minimal
-preconfigured environments.
+`paul-envs` gives each project its own dev container.
+
+I can work in it myself or let a coding agent run commands, install tools
+without changing what’s installed on my machine, and read only what I choose to
+share.
 
 <video src="https://github.com/user-attachments/assets/4bebeed3-de20-4dfc-bc32-6218a2b60284"></video>
 
@@ -14,13 +16,9 @@ itself can take place inside the container._
 `paul-envs` is both a wrapper over container-engine `build` / `run` workflows
 (`docker` or `podman`) and a configuration generator for them.
 
-The goal is to allow for a clean ephemeral environment to dev on various projects
-directly in the container without fearing about poor platform compatibility or
-environment pollution
-
-Each of the created containers is similar in a way to [dev
-containers](https://containers.dev/) in that they are targeted for development
-usages but mine is optimized for multi-projects workflows and CLI-heavy usage.
+The goal is to allow for a minimal ephemeral dev environment both to directly
+develop on it (e.g. through neovim) and/or for letting an LLM agent work on it,
+without fearing about environment pollution or oversharing.
 
 Key features:
 
@@ -55,74 +53,21 @@ Key features:
   The `paul-envs` binary also guides you when you call any command without
   argument.
 
-## Comparison with other similar tools
-
-Regarding **alternatives**, `paul-envs` fit in a sweet spot for me:
-
-**vs. dev containers:**
-Dev containers include IDE integration, is generally plug-and-play, and has a
-rich ecosystem. `paul-envs` is editor-agnostic, CLI-specialized, handle multiple
-projects directly and is simpler conceptually.
-
-**vs. Devbox:**
-Devbox has deterministic and reproducible environments thanks to `nix`, yet
-doesn't provide complete isolation - e.g. your own `$HOME` directory can still
-be updated by your project's scripts.
-`paul-envs` rely on full container isolation at the cost of less
-reproducibility, it also relies on a familiar Ubuntu LTS instead of `nix`.
-
-**vs. docker / podman directly:**
-`paul-envs` wraps `docker` / `podman` calls and adds multi-project management,
-project initialization, and good defaults for a CLI-based development
-environment.
-It can be seen as a "convenience layer" on top of direct container engine
-commands.
-
-**vs. bubblewrap:**
-`bubblewrap` is more low-level: it is great to isolate one command with specific
-mounts and restrictions. `paul-envs` is more opinionated, but it manages a whole
-per-project development environment with image builds, runtime config, installed
-tools and persistent caches.
-
-**vs. nix-shell / direnv:**
-These manipulate your environment (PATH, env vars) but don't provide container
-isolation (same issue than with `devbox`).
-
 ## Why creating this
 
-I often have to switch between projects at work.
+I often have to switch between projects at work. Some are large JS projects
+where dependencies change all the time and tools like `mkcert` can change
+system files. My setup is also different enough from the other developers'
+that I run into issues they don't see.
 
-Some of those projects are very fast-moving JS projects with a lot of
-dependencies churning, and new tools being added very frequently. Some of those
-update system files (e.g. the `mkcert` tool) without my explicit agreement.
+I wanted to work on those projects without changing my own setup. Since I
+mostly use Neovim and CLI tools, I could do the work inside an Ubuntu LTS
+container with just the tools I needed.
 
-Moreover, most of those developers also have very similar environments between
-each other, which is sadly not close to mine, so I encounter a lot of issues
-that they never encounter. As those are huge projects and not my main focus, the
-right action which would be to just fix those issues is very time-consuming.
+Then came LLM agents, which became another good reason to rely on this project:
+I only give the agent an isolated env with mounts and tools I choose.
 
-I thus decided to rely on containers for developing on those projects to
-protect my own system from unwanted changes and to provide a more "barebone"
-and popular environment (ubuntu LTS, adding only my current developing tools to
-it).
-As my setup is only terminal-based (neovim, CLI tools), this can be done
-easily.
-
-At first I was just relying on `systemd-nspawn`, as this is a tool that I knew.
-But by using it for this, I thought that having a base with an ephemeral
-"overlay" and a few mounted "volumes" from the host (for the source code, caches
-and some minimal controlled state such as shell history) was the most flexible
-solution for my setup, so I ended up with a shared `Dockerfile` plus
-per-project configuration files and now rely directly on a compatible container
-engine.
-
-In the end I spent some efforts making sure those files are minimal, portable
-and optimized enough to efficienty be relied on for multi-projects setups, each
-with its own container. For example, the order of instruction in the
-`Dockerfile` have been carefully thought out to perform tasks from the
-less-likely to change to the most likely for efficient caching and some
-package-side caching (e.g. `yarn`, `npm` etc.) is shared between all containers
-through persistent volumes.
+Today I still rely on this double usage with this project.
 
 ## How to run it
 
